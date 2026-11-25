@@ -1,0 +1,105 @@
+#
+# Makefile for building UltraRogue 1.05 with gcc or clang on Linux
+#
+# CFLAGS may be replaced, with a distribution's own flags for one.
+# REQUIRED comes after it, so that nothing in CFLAGS undoes it:
+#
+#   -std=gnu89
+#	The source is the ANSI C of 1993.  It calls strdup(), which
+#	strict C leaves undeclared.
+#   -fsigned-char
+#	The source keeps the characters of the map and of the keys
+#	typed in a char, and takes it that a char can be negative.
+#	On ARM and several other machines it cannot unless the
+#	compiler is told.
+#   -fwrapv
+#	The source takes it that signed arithmetic wraps around when
+#	it overflows.  gcc otherwise assumes that it never overflows.
+#   -fno-strict-aliasing
+#	At -O2 gcc assumes that pointers to different types never
+#	point at the same storage.  The source was written before
+#	that rule.
+#
+# rg.c, which saves and restores the game, is written in the C of
+# before the 1989 standard: some of its functions have no declared
+# type and return without a value, which clang makes an error.  rg.o
+# is built with -Wno-error=return-type, if $(CC) accepts it.
+#
+# SCOREFILE says where the scores are kept.  It is
+# ~/.local/urogue1.05/scorefile unless it is given on the make line,
+# and make writes $(HOME) out when it builds, as fopen() does not know
+# ~.  Set it empty to keep "urogue.scr" in the directory the game is
+# started from.  'make -f Makefile.linux install' makes the directory
+# the score file is in.  A player can name another score file with
+# the score option.
+#
+CC=	gcc
+CFLAGS=	-O2 -g
+SCOREFILE= $(HOME)/.local/urogue1.05/scorefile
+SF=	$(if $(SCOREFILE),-DSCOREFILE='"$(SCOREFILE)"')
+REQUIRED= -std=gnu89 -fsigned-char -fwrapv -fno-strict-aliasing $(DEFS)
+RGFLAGS:= $(shell $(CC) -Werror -Wno-error=return-type -E -x c /dev/null \
+	>/dev/null 2>&1 && echo -Wno-error=return-type)
+CRLIB=	-lcurses
+OBJS=	vers.o armor.o artifact.o bag.o chase.o command.o daemon.o \
+	daemons.o encumb.o fight.o getplay.o ident.o init.o io.o list.o \
+	magic.o main.o maze.o misc.o monsdata.o monsters.o move.o \
+	newlvl.o options.o pack.o passages.o player.o potions.o random.o \
+	rg.o rings.o rip.o rogue.o rooms.o save.o scrolls.o status.o \
+	sticks.o things.o trader.o weapons.o wizard.o
+
+urogue: $(OBJS)
+	$(CC) $(CFLAGS) $(REQUIRED) $(LDFLAGS) -o urogue $(OBJS) $(CRLIB)
+
+.c.o:
+	$(CC) $(CFLAGS) $(CPPFLAGS) $(REQUIRED) -c $<
+
+main.o: main.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) $(REQUIRED) $(SF) -c main.c
+
+rg.o: rg.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) $(REQUIRED) $(RGFLAGS) -c rg.c
+
+$(OBJS): rogue.h
+
+#
+# 'make -f Makefile.linux check' builds check/urogue with the address
+# sanitizer.  That urogue stops with a report on any read or write
+# outside an array and on any use of freed memory.
+#
+.PHONY: check
+check:
+	mkdir -p check
+	cd check && ln -sf ../*.c ../*.h ../Makefile.linux . && \
+	$(MAKE) -f Makefile.linux urogue \
+	    DEFS="-fsanitize=address -fno-omit-frame-pointer"
+
+#
+# 'make -f Makefile.linux cover' builds cover/urogue to record which
+# lines are executed.  The counts build up in cover/*.gcda over every
+# game played with it that ends by itself (a killed game records
+# nothing).  'make -f Makefile.linux cover-report' then writes one
+# annotated listing per source file to cover/*.c.gcov, in which lines
+# never run are marked #####, and prints a summary.
+#
+.PHONY: cover cover-report
+cover:
+	mkdir -p cover
+	cd cover && ln -sf ../*.c ../*.h ../Makefile.linux . && \
+	$(MAKE) -f Makefile.linux urogue CFLAGS="-O0 -g --coverage"
+
+cover-report:
+	cd cover && gcov -f *.gcda > gcov.out 2>&1; \
+	awk -f ../cover.awk gcov.out
+
+#
+# 'make -f Makefile.linux install' makes the directory the score file
+# goes in.
+#
+.PHONY: install
+install:
+	$(if $(SCOREFILE),mkdir -p "$(dir $(SCOREFILE))")
+
+clean:
+	rm -f $(OBJS) urogue
+	rm -rf check cover
