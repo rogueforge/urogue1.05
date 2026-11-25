@@ -13,6 +13,14 @@
 
 #include <curses.h>
 
+/*
+ * While a saved game is played back, nothing is drawn: see rg.c
+ */
+
+#undef refresh
+#define refresh()       rg_wrefresh(stdscr)
+#define wrefresh(win)   rg_wrefresh(win)
+
 #define SHOTPENALTY 2       /* In line of sight of missile */
 #define DOORPENALTY 1       /* Moving out of current room */
 
@@ -1167,6 +1175,7 @@ extern int   maxdamage(char *cp);
 
 extern int   geta_player(void);
 extern void  puta_player(void);
+extern char  def_text[10][2 * LINELEN]; /* the stored characters as text */
 extern void  do_getplayer(void);
 extern void  print_stored(void);
 extern char *which_class(int c_class);
@@ -1493,6 +1502,26 @@ extern int bff_zappable(struct object *obj_p, bag_arg *junk);
 
 extern void ur_srandom(unsigned x);
 extern long ur_random(void);
+extern int  ur_dice(unsigned long *dice, int n, int set);
+
+/* rg.c */
+
+extern int  rg_key(int c);
+extern int  rg_safe(void);
+extern int  rg_refuse(char *why);
+extern int  rg_playing(void);
+extern int  rg_checking(void);
+extern int  rg_pause(void);
+extern int  rg_unpause(char *keys);
+extern int  rg_passwd(void);
+extern int  rg_replay(char *cp);
+extern int  rg_save(int f);
+extern int  rg_load(int inf, long size);
+extern int  rg_result(long amount, int flags, int monst);
+extern int  rg_space(void);
+extern int  rg_wrefresh(WINDOW *win);
+extern void rg_options(void);
+extern unsigned long rg_state(int map);
 
 /* rings.c */
 
@@ -1626,9 +1655,13 @@ extern int  rnd_room(void);
 
 /* save.c */
 
-extern int restore(char *file);
-extern int save_game(void);
-extern void save_file(FILE *savefd);
+extern int  restore(char *file);
+extern bool save_game(void);
+extern int  save_it(void);
+extern int  save_file(int fd);
+extern void auto_save(void);
+extern int  encwrite(char *start, long size, int outfd);
+extern int  encread(char *start, long size, int infd);
 
 /* scrolls.c */
 

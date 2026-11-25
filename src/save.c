@@ -18,16 +18,27 @@
 #include <sys/stat.h>
 #include "rogue.h"
 
-static int  encwrite(char *start, long size, int outfd);
-static int  encread(char *start, long size, int infd);
 static int  putword(long word, int file);
 static long getword(int fd);
 
+extern int  rg_play(char *file, int inf, time_t mtime);
+
+struct wb               /* a word, as putword() writes it */
+{
+    int w1, w2, w3, w4;
+};
+
+/*
+    save_it()
+        Ask where to save the game, and write it there.  save_game() in
+        rg.c is the save command, and calls this.
+*/
+
 int
-save_game(void)
+save_it(void)
 {
     FILE *savefd;
-    int c;
+    int ok;
     char    buf[2 * LINELEN];
     char    oldfile[2*LINELEN];
 
@@ -72,101 +83,131 @@ save_game(void)
     }
     while (savefd == NULL);
 
-    /* write out [compressed?] file */
+    /* write out encrypted file; one that could not be written is removed */
 
-    save_file(savefd);
+    ok = save_file(fileno(savefd));
+
+    if (fclose(savefd) != 0 || !ok)
+    {
+        unlink(file_name);
+        msg("Could not save the game: %s", strerror(errno));
+        return(FALSE);
+    }
+
     return(TRUE);
 }
 
 /*
     save_file()
-        Write out the game: everything from version[] up to the break,
-        encrypted
+        Write out the game, encrypted, as rg_save() in rg.c puts it
+        together: how it started and the keys it was played with.
+        The caller closes the file.
+*/
+
+int
+save_file(int fd)
+{
+    wmove(cw, LINES - 1, 0);
+    wrefresh(cw);
+
+    return(rg_save(fd));
+}
+
+/*
+    auto_save()
+        Input has ended, and there is nobody to play the game: end it.
+        Nothing is saved; a game is saved only when S saves it.
 */
 
 void
-save_file(FILE *savefd)
+auto_save(void)
 {
-    int fd = fileno(savefd);
+    if (rg_playing())   /* a file being played back is cut short */
+        rg_refuse("Sorry, saved game was not played back.");
 
-    wmove(cw, LINES - 1, 0);
-    wrefresh(cw);
-    fflush(savefd);
-    encwrite(version, (char *) sbrk(0) - version, fd);
-    fclose(savefd);
+    endwin();
+    exit(1);
 }
+
+/*
+    restore()
+        Read a saved game, and set it going: rg_load() in rg.c reads the
+        file and rg_play() gives the game what it started with.  Then
+        return, for main() to make the same dungeon, which readchar()
+        plays the saved keys back to.  main() calls this before curses
+        is started.
+*/
 
 int
 restore(char *file)
 {
     int     infd;
-    char    *sp;
     char    buf[2 * LINELEN];
-    struct stat sbuf;
+    struct stat sbuf, lbuf;
 
     if (strcmp(file, "-r") == 0)
         file = file_name;
 
-    if ((infd = open(file, O_RDONLY)) < 0)
+    if ((infd = open(file, O_RDONLY | O_NONBLOCK)) < 0 ||
+        fstat(infd, &sbuf) < 0)
     {
         perror(file);
         return(FALSE);
     }
 
     fflush(stdout);
-    encread(buf, (long) strlen(version) + 1, infd);
+    buf[0] = '\0';
 
-    if (strcmp(buf, version) != 0)
+    if (encread(buf, (long) strlen(version) + 1, infd) !=
+        (int) strlen(version) + 1 || strcmp(buf, version) != 0)
     {
+        buf[strlen(version)] = '\0';
         printf("Save Game Version: %s\nReal Game Version: %s\n", buf, version);
         printf("Sorry, saved game is out of date.\n");
         return(FALSE);
     }
 
-    fstat(infd, &sbuf);
     fflush(stdout);
-    brk(version + sbuf.st_size);
     lseek(infd, 0L, SEEK_SET);
-    encread(version, (long) sbuf.st_size, infd);
 
     /*
-     * we do not close the file so that we will have a hold of the inode
-     * for as long as possible
+     * encwrite() puts two words before what it is given, the seed and
+     * the length, and one after.  encread() checks its sum only when
+     * the length is that of the rest of the file, so a length that has
+     * been changed would go unseen: check it here.
      */
 
-    mpos = 0;
-    mvwprintw(cw, 0, 0, "%s: %s", file, ctime(&sbuf.st_mtime));
+    getword(infd);
 
-    if (remove(file) < 0)
+    if (getword(infd) != (long) sbuf.st_size - 3 * (long) sizeof(struct wb))
     {
-        printf("Cannot unlink file\n");
+        printf("Sorry, saved game is damaged.\n");
         return(FALSE);
     }
 
-    if ((sp = getenv("OPTIONS")) != NULL)
-        parse_opts(sp);
+    lseek(infd, 0L, SEEK_SET);
 
-    strcpy(file_name, file);
+    if (!rg_load(infd, (long) sbuf.st_size - 3 * (long) sizeof(struct wb)))
+        return(FALSE);
 
-    clearok(curscr, TRUE);
-    touchwin(cw);
-    noecho();
-    nonl();
+    /*
+     * we do not close the file so that we will have a hold of the inode
+     * for as long as possible.  The file is removed once the game has
+     * been played back and found to be the one saved, so it must have
+     * no other name.
+     */
 
-    while(playing)
+    if (!wizard && !rg_checking() && (sbuf.st_nlink != 1 ||
+        (lstat(file, &lbuf) >= 0 && S_ISLNK(lbuf.st_mode))))
     {
-        do_daemons(BEFORE);
-        do_fuses(BEFORE);
-
-        command();  /* Command execution */
-
-        if (after)
-            do_after_effects();
+        printf("Cannot restore from a linked file\n");
+        return(FALSE);
     }
 
-    fatal("");
+    if (file != file_name && strlen(file) < 2 * LINELEN)
+        strcpy(file_name, file);
 
-    return(FALSE);
+    return(rg_play(file, infd, sbuf.st_mtime));
 }
 
 /*****************************************************************
@@ -214,16 +255,11 @@ restore(char *file)
 #define INITCK      1232531L
 #define CKMOD       6506347L
 
-struct wb
-{
-    int w1, w2, w3, w4;
-};
-
 /*****************************************************************
  * Encwrite: write a buffer to a file using data encryption
  *****************************************************************/
 
-static int
+int
 encwrite(char *start, long size, int outfd)
 {
     unsigned char *buf_p, *end_p;
@@ -266,7 +302,7 @@ encwrite(char *start, long size, int outfd)
  * Encread: read a block of encrypted text from a file descriptor
  *****************************************************************/
 
-static int
+int
 encread(char *start, long size, int infd)
 {
     int length, ch;

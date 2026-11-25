@@ -63,3 +63,43 @@ ur_random(void)
 
     return(i);
 }
+
+/*
+    ur_dice()
+        Copy where the dice have got to into dice[], which has room for
+        n numbers, or with set, put them back from there.  A saved game
+        is played back from the start, and a game going on has to be
+        taken back to where its dice were when it takes chances that the
+        game played back never takes.  Return FALSE if there is not room.
+*/
+
+int
+ur_dice(unsigned long *dice, int n, int set)
+{
+    int i, len = end_ptr - state;
+
+    if (len + 2 > n)
+        return(FALSE);
+
+    if (set)
+    {
+        for (i = 0; i < len; i++)
+            state[i] = dice[i];
+
+        fptr = &state[dice[len]];
+        rptr = &state[dice[len + 1]];
+    }
+    else
+    {
+        for (i = 0; i < len; i++)
+            dice[i] = state[i];
+
+        dice[len] = fptr - state;
+        dice[len + 1] = rptr - state;
+
+        for (i = len + 2; i < n; i++)
+            dice[i] = 0;
+    }
+
+    return(TRUE);
+}

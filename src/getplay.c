@@ -9,6 +9,7 @@
  */
 
 #include <stdlib.h>
+#include <string.h>
 #include <ctype.h>
 #include "rogue.h"
 
@@ -25,6 +26,71 @@
 #define MAXPDEF     10  /* Maximum number of pre-defined chars */
 
 static int def_array[MAXPDEF][MAXPATT];    /* Pre-def'd chars */
+char def_text[MAXPDEF][2 * LINELEN];       /* and as a saved game has them */
+
+/*
+    def_put()
+        Put the stored characters in def_text[] as text, two hex digits
+        to a number, which is how a saved game holds them: it is played
+        back with the characters there were when it started, and not
+        with those that are in urogue.chr by then.  Return FALSE if
+        there is a number that does not fit.
+*/
+
+static int
+def_put(void)
+{
+    int i, j;
+
+    for (i = 0; i < MAXPDEF; i++)
+        for (j = 0; j < MAXPATT; j++)
+        {
+            if (def_array[i][j] < 0 || def_array[i][j] > 255)
+                return(FALSE);
+
+            sprintf(&def_text[i][2 * j], "%02x", def_array[i][j]);
+        }
+
+    return(TRUE);
+}
+
+/*
+    def_get()
+        Take the stored characters back from def_text[].  Return FALSE
+        if what is there is not what def_put() writes, or names a class
+        that a character cannot be.
+*/
+
+static int
+def_get(void)
+{
+    int i, j, k, n;
+    char *sp;
+
+    for (i = 0; i < MAXPDEF; i++)
+    {
+        if (strlen(def_text[i]) != 2 * MAXPATT)
+            return(FALSE);
+
+        for (j = 0, sp = def_text[i]; j < MAXPATT; j++)
+        {
+            for (k = n = 0; k < 2; k++, sp++)
+                if (*sp >= '0' && *sp <= '9')
+                    n = n * 16 + *sp - '0';
+                else if (*sp >= 'a' && *sp <= 'f')
+                    n = n * 16 + *sp - 'a' + 10;
+                else
+                    return(FALSE);
+
+            def_array[i][j] = n;
+        }
+
+        if (def_array[i][I_CTYPE] >= C_MONSTER)
+            return(FALSE);
+    }
+
+    return(TRUE);
+}
 
 int
 geta_player(void)
@@ -33,11 +99,31 @@ geta_player(void)
     FILE *fd;
     char pbuf[2 * LINELEN];
 
-    if ((fd = fopen("urogue.chr", "r")) == NULL)
-        return(FALSE);
+    /* A saved game being played back has the characters with it */
 
-    fread(def_array, sizeof(def_array), 1, fd);
-    fclose(fd);
+    if (rg_playing())
+    {
+        if (def_text[0][0] == '\0')
+            return(FALSE);
+
+        if (!def_get())
+            rg_refuse("Sorry, saved game is damaged.");
+    }
+    else
+    {
+        if ((fd = fopen("urogue.chr", "r")) == NULL)
+            return(FALSE);
+
+        i = fread(def_array, sizeof(def_array), 1, fd);
+        fclose(fd);
+
+        if (i != 1 || !def_put() || !def_get())  /* not one the game wrote */
+        {
+            memset(def_array, 0, sizeof(def_array));
+            memset(def_text, 0, sizeof(def_text));
+            return(FALSE);
+        }
+    }
 
     wclear(hw);
     touchwin(hw);
@@ -46,7 +132,7 @@ geta_player(void)
     mvwaddstr(hw, 0, 0, "Do you wish to select a character? ");
     wrefresh(hw);
 
-    if ((getchar() & 0177) != 'y')
+    if (readchar() != 'y')
         return FALSE;
 
     do
@@ -131,7 +217,7 @@ puta_player(void)
     wclrtoeol(hw);
     wrefresh(hw);
 
-    if ((getchar() & 0177) != 'y')
+    if (readchar() != 'y')
         return;
 
     do
@@ -166,7 +252,16 @@ puta_player(void)
     def_array[i][I_POWER]    = pstats.s_power;
     def_array[i][I_CTYPE]    = player.t_ctype;
 
-    /* OK. Now let's write this stuff out! */
+    /*
+     * OK. Now let's write this stuff out!  A saved game being played
+     * back wrote it when it was first played.  The key that is waited
+     * for when the file cannot be written is not one of the game's.
+     */
+
+    if (rg_playing())
+        return;
+
+    rg_pause();
 
     if ((fd = fopen("urogue.chr", "w")) == NULL)
     {
@@ -176,12 +271,14 @@ puta_player(void)
         mvwaddstr(hw, LINES - 1, 0, spacemsg);
         wrefresh(hw);
         wait_for(' ');
+        rg_unpause("");
 
         return;
     }
 
     fwrite(def_array, sizeof(def_array), 1, fd);
     fclose(fd);
+    rg_unpause("");
     return;
 }
 

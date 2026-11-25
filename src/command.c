@@ -114,6 +114,7 @@ command(void)
                 ch = repcommand;
             else
             {
+                rg_safe();
                 ch = readchar();
 
                 if (mpos != 0 && !running)
@@ -422,7 +423,7 @@ command(void)
                             break;
                         }
 
-                        if (passwd())
+                        if (rg_passwd())
                         {
                             msg("Welcome, oh mighty wizard.");
                             wizard = waswizard = TRUE;

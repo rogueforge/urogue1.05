@@ -59,6 +59,7 @@ OBJS	      = armor.o \
 		potions.o \
 		random.o \
 		rings.o \
+		rg.o \
 		rip.o \
 		rogue.o \
 		rooms.o \
@@ -113,6 +114,7 @@ SRCS	      = armor.c \
 		potions.c \
 		random.c \
 		rings.c \
+		rg.c \
 		rip.c \
 		rogue.c \
 		rooms.c \

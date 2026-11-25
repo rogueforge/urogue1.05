@@ -205,11 +205,20 @@ shoot_ok(int ch)
 char
 readchar(void)
 {
-    int c;
+    int c, cnt = 0;
+    char k;
+
+    if (rg_replay(&k))      /* a saved game being played back */
+        return (k & 0177);
 
     fflush(stdout);
     noecho();
-    c = getch();
+
+    while ((c = getch()) == ERR)
+        if (cnt++ > 100)    /* input has ended */
+            auto_save();
+
+    rg_key(c & 0177);
     return (c & 0177);
 }
 

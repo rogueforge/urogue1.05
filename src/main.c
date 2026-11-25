@@ -104,11 +104,18 @@ main(int argc, char *argv[])
         ur_srandom(1234);
         strcpy(fruit, funfruit[rnd(sizeof(funfruit) / sizeof(funfruit[0]))]);
     }
+    else
+    {
+        /*
+         * ur_srandom() does not seed the last words of the dice, which
+         * keep what picking a fruit leaves in them.  Leave the same
+         * whether or not a fruit is picked, so that a saved game is
+         * played back with the dice it had, whatever OPTIONS are.
+         */
 
-    /* put a copy of fruit in the right place */
-
-    fd_data[1].mi_name = strdup(fruit); /* NOT ANSI C, fix later */
-    /* strcpy(fd_data[1].mi_name, fruit); Can't copy into static data area? */
+        ur_srandom(1234);
+        rnd(1);
+    }
 
     /* print scores */
 
@@ -127,10 +134,26 @@ main(int argc, char *argv[])
         exit(0);
     }
 
+    /*
+     * A saved game gives the game the dungeon number, the options and
+     * the names it started with, and the size of the screen, before
+     * the dungeon is made and curses is started
+     */
+
+    if (argc == 2 && argv[1][0] != '\0' && !restore(argv[1]))
+        exit(1);
+
+    rg_options();
+
+    /* put a copy of fruit in the right place */
+
+    fd_data[1].mi_name = strdup(fruit); /* NOT ANSI C, fix later */
+    /* strcpy(fd_data[1].mi_name, fruit); Can't copy into static data area? */
 
     lowtime = time(&now);
 
-    dnum =(wizard && getenv("SEED") != NULL ? atoi(getenv("SEED")) : lowtime);
+    if (!rg_playing())
+        dnum =(wizard && getenv("SEED") != NULL ? atoi(getenv("SEED")) : lowtime);
 
     if (wizard)
         printf("Hello %s, welcome to dungeon #%d", whoami, dnum);
@@ -186,10 +209,6 @@ main(int argc, char *argv[])
     mw = newwin(LINES, COLS, 0, 0);
     hw = newwin(LINES, COLS, 0, 0);
 
-    if (argc == 2 && argv[1][0] != '\0' && !restore(argv[1]))
-        /* Note: restore returns on error only */
-        exit(1);
-
     waswizard = wizard; /* set wizard flags */
 
     init_player();      /* look up things and outfit pack */
@@ -239,6 +258,9 @@ main(int argc, char *argv[])
 void
 fatal(char *s)
 {
+    if (rg_playing())   /* a file being played back is cut short */
+        rg_refuse("Sorry, saved game was not played back.");
+
     clear();
     move(LINES - 2, 0);
     printw("%s", s);
