@@ -26,6 +26,7 @@ static struct sc_ent
     short   sc_monster;
 } top_ten[10];
 
+static void wait_return(void);
 
 static const char *rip[] =
 {
@@ -145,6 +146,8 @@ death(int monst)
             return;
     }
 
+    signal(SIGHUP, SIG_IGN);    /* the score is still to be kept */
+
     time(&date);
     lt = localtime(&date);
     clear();
@@ -165,7 +168,7 @@ death(int monst)
     mvaddstr(LINES - 1, 0, retstr);
     refresh();
     fflush(stdout);
-    wait_for('\n');
+    wait_return();
 
     idenpack();
     wrefresh(cw);
@@ -179,6 +182,27 @@ death(int monst)
     score()
         figure score and post it.
 */
+
+/*
+    wait_return()
+        Wait for return before going on with the scores, but give up
+        when input has ended, so that the score is still kept.  The
+        return is not one of the game's keys, so a game played back
+        does not wait.
+*/
+
+static void
+wait_return(void)
+{
+    int c, cnt = 0;
+
+    if (rg_playing())
+        return;
+
+    while ((c = getch()) != '\n' && c != '\r')
+        if (c == ERR && cnt++ > 100)
+            return;
+}
 
 void
 score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
@@ -197,6 +221,8 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
     };
 
     char    *packend;
+
+    signal(SIGHUP, SIG_IGN);    /* the score is still to be kept */
 
     if (!rg_result(amount, flags, monst))
         mvaddstr(LINES - 2, 0, "Sorry, no record of this game could be written.");
@@ -242,7 +268,7 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
         mvaddstr(LINES - 1, 0, retstr);
         refresh();
         fflush(stdout);
-        wait_for('\n');
+        wait_return();
     }
 
     fseek(fd_score, 0L, SEEK_SET);
