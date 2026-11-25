@@ -33,6 +33,8 @@
 # the score file is in.  A player can name another score file with
 # the score option.
 #
+# crypt(), which checks the wizard's password, is in libcrypt.
+#
 CC=	gcc
 CFLAGS=	-O2 -g
 SCOREFILE= $(HOME)/.local/urogue1.05/scorefile
@@ -41,6 +43,7 @@ REQUIRED= -std=gnu89 -fsigned-char -fwrapv -fno-strict-aliasing $(DEFS)
 RGFLAGS:= $(shell $(CC) -Werror -Wno-error=return-type -E -x c /dev/null \
 	>/dev/null 2>&1 && echo -Wno-error=return-type)
 CRLIB=	-lcurses
+CRYPTLIB= -lcrypt
 OBJS=	vers.o armor.o artifact.o bag.o chase.o command.o daemon.o \
 	daemons.o encumb.o fight.o getplay.o ident.o init.o io.o list.o \
 	magic.o main.o maze.o misc.o monsdata.o monsters.o move.o \
@@ -49,7 +52,7 @@ OBJS=	vers.o armor.o artifact.o bag.o chase.o command.o daemon.o \
 	sticks.o things.o trader.o weapons.o wizard.o
 
 urogue: $(OBJS)
-	$(CC) $(CFLAGS) $(REQUIRED) $(LDFLAGS) -o urogue $(OBJS) $(CRLIB)
+	$(CC) $(CFLAGS) $(REQUIRED) $(LDFLAGS) -o urogue $(OBJS) $(CRLIB) $(CRYPTLIB)
 
 .c.o:
 	$(CC) $(CFLAGS) $(CPPFLAGS) $(REQUIRED) -c $<

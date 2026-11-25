@@ -72,13 +72,14 @@ extern int setenv(const char *name, const char *value, int overwrite);
 static char Opt_text[MAXSTR];
 
 /*
- * The wizard.  passwd() takes the password as it is typed, and only a
- * player that canwizard permits can be made one.
+ * The wizard.  passwd() takes the password that crypt() makes PASSWD
+ * of, and only a player that canwizard permits can be made one.
  */
 #define GMASTER
 #define GWIZARD		wizard
 #define GSETWIZARD(w)	(wizard = (w))
-#define GPASSOK(pw)	(canwizard && strcmp((pw), "pswd") == 0)
+#define GPASSOK(pw)	(canwizard && ((pw) = crypt(pw, PASSWD)) != NULL \
+			    && strcmp(PASSWD, pw) == 0)
 
 /* How it ends */
 #define GLEVEL		level

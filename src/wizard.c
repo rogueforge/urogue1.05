@@ -8,6 +8,7 @@
  */
 
 #include <string.h>
+#include <crypt.h>
 #include <stdlib.h>
 #include "rogue.h"
 
@@ -227,5 +228,5 @@ passwd(void)
 
     *sp = '\0';
 
-    return(strcmp("pswd", buf /* crypt(buf, 123) */) == 0);
+    return((sp = crypt(buf, PASSWD)) != NULL && strcmp(PASSWD, sp) == 0);
 }
