@@ -299,8 +299,9 @@ encwrite(char *start, long size, int outfd)
     ur_srandom((unsigned) time(NULL)); /* Build a random seed */
     seed = (ur_random() & 0x7fff);
 
-    putword(seed, outfd);  /* Write the random seed */
-    putword(size, outfd);  /* Write the file length */
+    if (putword(seed, outfd) != sizeof(struct wb) ||   /* the random seed */
+        putword(size, outfd) != sizeof(struct wb))     /* the file length */
+        return(0);
 
     /* Now checksum, encrypt, and write out the buffer. */
 
@@ -322,9 +323,7 @@ encwrite(char *start, long size, int outfd)
         size -= cnt;
     }
 
-    putword(cksum, outfd); /* Write out the checksum */
-
-    return(1);
+    return(putword(cksum, outfd) == sizeof(struct wb)); /* the checksum */
 }
 
 /*****************************************************************
