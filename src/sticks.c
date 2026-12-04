@@ -451,8 +451,15 @@ do_zap(struct thing *zapper, int which, unsigned long flags)
 
             damage = roll(pstats.s_lvl, nsides);
 
-            if (isalpha(ch))
+            /* Hit the monster the missile reaches, not the one first seen */
+
+            if (isalpha(ch) &&
+                (item = find_mons(bolt.o_pos.y, bolt.o_pos.x)) != NULL)
             {
+                tp = THINGPTR(item);
+                mname = on(player, ISBLIND) ? "monster" :
+                    monsters[tp->t_index].m_name;
+
                 debug("Missiled %s for %d (%ld)",
                  mname, damage, tp->t_stats.s_hpt - damage);
 
