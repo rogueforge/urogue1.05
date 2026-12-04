@@ -1035,7 +1035,8 @@ electrificate(void)
             turn_off(*tp, ISCHARMED);
             turn_on(*tp, ISRUN);
             turn_off(*tp, ISDISGUISE);
-            chase_it(&tp->t_pos, &player);
+            tp->t_ischasing = TRUE;
+            tp->t_chasee = &player;
             fighting = after = running = FALSE;
         }
     }
