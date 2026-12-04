@@ -1008,6 +1008,10 @@ do_major(void)
                     inv_name(obj, LOWERCASE));
 
                 obj->o_flags &= ~ISCURSED;
+
+                if (obj == cur_armor)
+                    cur_armor = NULL;
+
                 dropcheck(obj);
                 discard_pack(obj);
             }

@@ -776,7 +776,10 @@ read_scroll(struct thing *reader, int which, int flags)
                             lb->o_flags &= ~ISCURSED;
 
                             if (lb == cur_armor)
+                            {
                                 pstats.s_hpt /= 2;
+                                cur_armor = NULL;
+                            }
 
                             dropcheck(lb);
                             del_pack(ll);
