@@ -494,7 +494,9 @@ do_zap(struct thing *zapper, int which, unsigned long flags)
             do_motion(&bolt, delta.y, delta.x, &player);
             ch = winat(bolt.o_pos.y, bolt.o_pos.x);
 
-            if (isalpha(ch))
+            /* Strike the monster the bolt reaches, not the one first seen */
+
+            if (isalpha(ch) && find_mons(bolt.o_pos.y, bolt.o_pos.x) != NULL)
             {
                 static char buf[20];
                 int nsides, ndice;
@@ -523,7 +525,7 @@ do_zap(struct thing *zapper, int which, unsigned long flags)
                 sprintf(buf, "%dd%d", ndice, nsides);
 
                 strike.o_damage = buf;
-                fight(&tp->t_pos, &strike, NOTHROWN);
+                fight(&bolt.o_pos, &strike, NOTHROWN);
             }
         }
         break;
