@@ -919,7 +919,8 @@ do_zap(struct thing *zapper, int which, unsigned long flags)
                         turn_on(*tp, ISINVIS);
                         turn_on(*tp, ISRUN);
                         turn_off(*tp, ISDISGUISE);
-                        chase_it(&tp->t_pos, &player);
+                        tp->t_ischasing = TRUE;
+                        tp->t_chasee = &player;
                         zapped = TRUE;
                     }
                 }
