@@ -1065,8 +1065,15 @@ do_zap(struct thing *zapper, int which, unsigned long flags)
             do_motion(&bolt, delta.y, delta.x, &player);
             ch  = winat(bolt.o_pos.y, bolt.o_pos.x);
 
-            if (isalpha(ch))
+            /* Web the monster the bolt reaches, not the one first seen */
+
+            if (isalpha(ch) &&
+                (item = find_mons(bolt.o_pos.y, bolt.o_pos.x)) != NULL)
             {
+                tp = THINGPTR(item);
+                mname = on(player, ISBLIND) ? "monster" :
+                    monsters[tp->t_index].m_name;
+
                 if (save_throw(VS_MAGIC, tp))
                     seemsg("The %s evades your web.", mname);
                 else
