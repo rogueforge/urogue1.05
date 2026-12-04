@@ -253,7 +253,7 @@ status(int display)
     mvwaddstr(cw, LINES - 2, 0, buf);
     wclrtoeol(cw);
 
-    sprintf(buf, "Lvl:%d Au:%lu Hpt:%3ld(%3ld) Pow:%d(%d) Ac:%d  Exp:%d+%ld  %s",
+    sprintf(buf, "Lvl:%d Au:%lu Hpt:%3ld(%3ld) Pow:%d(%d) Ac:%d  Exp:%d+%ld  ",
         level,
         purse,
         stat_ptr->s_hpt, max_ptr->s_hpt,
@@ -261,22 +261,34 @@ status(int display)
         (cur_armor != NULL ? (cur_armor->o_ac - 10 + stat_ptr->s_arm)
          : stat_ptr->s_arm) - ring_value(R_PROTECT),
         stat_ptr->s_lvl,
-        stat_ptr->s_exp,
-        cnames[player.t_ctype][min(stat_ptr->s_lvl - 1, 14)]);
+        stat_ptr->s_exp);
 
-    mvwaddstr(cw, LINES - 1, 0, buf);
-
-    switch(hungry_state)
     {
-        case F_OK:     break;
-        case F_HUNGRY: waddstr(cw, " Hungry");
-                       break;
-        case F_WEAK:   waddstr(cw, " Weak");
-                       break;
-        case F_FAINT:  waddstr(cw, " Fainting");
-                       break;
+        const char *hunger;
+        int room;
+
+        switch(hungry_state)
+        {
+            case F_HUNGRY: hunger = " Hungry";
+                           break;
+            case F_WEAK:   hunger = " Weak";
+                           break;
+            case F_FAINT:  hunger = " Fainting";
+                           break;
+            default:       hunger = "";
+                           break;
+        }
+
+        room = COLS - 1 - (int) strlen(buf) - (int) strlen(hunger);
+
+        if (room < 0)
+            room = 0;
+
+        sprintf(buf + strlen(buf), "%.*s%s", room,
+            cnames[player.t_ctype][min(stat_ptr->s_lvl - 1, 14)], hunger);
     }
 
+    mvwaddstr(cw, LINES - 1, 0, buf);
     wclrtoeol(cw);
     wmove(cw, oy, ox);
 
