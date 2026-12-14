@@ -253,7 +253,7 @@ void
 score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
 {
     struct sc_ent   *scp=NULL, *sc2=NULL;
-    int i;
+    int i, unread;
     char    *killer;
     char buf[1024];
     struct rlimit lim;
@@ -323,6 +323,7 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
 
     fseek(fd_score, 0L, SEEK_SET);
     i = fread(top_ten, 1, sizeof(top_ten), fd_score);
+    unread = ferror(fd_score) != 0;    /* a table not read is not written */
 
     /*
      * Keep the entries read whole that hold a score, one of the four
@@ -349,7 +350,7 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
 
     /* Insert player in list if need be */
 
-    if (!waswizard)
+    if (!waswizard && !unread)
     {
         for (scp = top_ten; scp < &top_ten[10]; scp++)
         {
@@ -430,6 +431,11 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
     }
 
     /* Print the list */
+
+    if (unread)
+        printf("\nThe score file could not be read, and %s.\n",
+            waswizard || flags == SCOREIT ? "is left as it is" :
+            "this score is not in it");
 
     printf("\nTop Ten Adventurers:\nRank\tScore\tGold\tName\n");
 
