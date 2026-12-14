@@ -242,15 +242,10 @@ death(int monst)
     mvaddstr(17, 28 - ((strlen(killer) + 1) / 2), killer);
     mvaddstr(18, 26, (sprintf(prbuf, "%4d", 1900 + lt->tm_year), prbuf));
     move(LINES - 1, 0);
-
-    mvaddstr(LINES - 1, 0, retstr);
     refresh();
     fflush(stdout);
-    wait_return();
 
     idenpack();
-    wrefresh(cw);
-    refresh();
 
     if (in_flight != NULL)  /* what killed him is still in the air */
         discard(in_flight);
@@ -315,31 +310,62 @@ hold_sc(int fd)
     return(fcntl(fd, F_SETLK, &fl) == 0);
 }
 
-void
-score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
+/*
+    pack_worth()
+        What the pack, and the Magic Purse of Yendor in it, are worth,
+        counted as showpack() counts them into the purse
+*/
+
+static unsigned long
+pack_worth(void)
 {
-    struct sc_ent   *scp=NULL, *sc2=NULL;
-    int i, unread, locked = TRUE;
-    char    *why = "could not be read";
-    char    *killer;
-    char buf[1024];
-    struct rlimit lim;
-    sigset_t set, oset;
+    struct linked_list  *item;
+    struct linked_list  *bag = NULL;
+    struct object   *obj;
+    unsigned long sum = 0;
+    unsigned int worth;
 
-    static const char *reason[] =
+    for (item = pack; item != NULL; item = next(item))
     {
-        "killed",
-        "quit",
-        "a winner",
-        "a total winner"
-    };
+        obj = OBJPTR(item);
+        worth = get_worth(obj);
+        sum += worth;
 
+        if (obj->o_type == ARTIFACT && obj->o_which == TR_PURSE)
+            bag = obj->o_bag;
+    }
+
+    for (item = bag; item != NULL; item = next(item))
+    {
+        worth = get_worth(OBJPTR(item));
+        sum += worth;
+    }
+
+    return(sum);
+}
+
+/*
+    go_on()
+        Wait for the player under the last screens of a game whose
+        score is written: return under the tombstone, the pack of a
+        hero who died or quit, and, if leave is set, return once more
+        before curses is left for the list of scores
+*/
+
+static void
+go_on(int flags, int leave)
+{
     char    *packend;
 
-    end_on_term();
-
-    if (!rg_result(amount, flags, monst))
-        mvaddstr(LINES - 2, 0, "Sorry, no record of this game could be written.");
+    if (flags == KILLED)
+    {
+        mvaddstr(LINES - 1, 0, retstr);
+        refresh();
+        fflush(stdout);
+        wait_return();
+        wrefresh(cw);
+        refresh();
+    }
 
     if (flags != WINNER && flags != TOTAL && flags != SCOREIT)
     {
@@ -354,10 +380,51 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
         showpack(packend);
     }
 
+    if (!leave || flags == SCOREIT)
+        return;
+
+    mvaddstr(LINES - 1, 0, retstr);
+    refresh();
+    fflush(stdout);
+    wait_return();
+    clear();
+    refresh();
+    endwin();
+}
+
+void
+score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
+{
+    struct sc_ent   *scp=NULL, *sc2=NULL;
+    int i, unread, locked = TRUE;
+    char    *why = "could not be read";
+    char    *killer;
+    char buf[1024];
+    unsigned long gold = purse;
+    struct rlimit lim;
+    sigset_t set, oset;
+
+    static const char *reason[] =
+    {
+        "killed",
+        "quit",
+        "a winner",
+        "a total winner"
+    };
+
+    end_on_term();
+
+    if (!rg_result(amount, flags, monst))
+        mvaddstr(LINES - 2, 0, "Sorry, no record of this game could be written.");
+
+    if (flags != WINNER && flags != TOTAL && flags != SCOREIT)
+        gold += pack_worth();   /* as showpack() will count it */
+
     /* Open file and read list */
 
     if (fd_score == NULL)
     {
+        go_on(flags, FALSE);
         printf("No score file opened\n");
         return;
     }
@@ -375,14 +442,6 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
         scp->sc_level = rnd(10);
         scp->sc_monster = rnd(10);
         scp->sc_artifacts = 0;
-    }
-
-    if (flags != SCOREIT)
-    {
-        mvaddstr(LINES - 1, 0, retstr);
-        refresh();
-        fflush(stdout);
-        wait_return();
     }
 
     if (!waswizard && flags != SCOREIT)
@@ -456,7 +515,7 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
             }
             scp->sc_lvl = lvl;
             scp->sc_artifacts = has_artifact;
-            scp->sc_gold = purse;
+            scp->sc_gold = gold;
             scp->sc_score = amount;
             strncpy(scp->sc_name, whoami, 76);
             scp->sc_name[75] = '\0';
@@ -495,13 +554,7 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
     fclose(fd_score);  /* which lets go of the lock */
     fd_score = NULL;
     sigprocmask(SIG_SETMASK, &oset, NULL);
-
-    if (flags != SCOREIT)
-    {
-        clear();
-        refresh();
-        endwin();
-    }
+    go_on(flags, TRUE);
 
     /* Print the list */
 
