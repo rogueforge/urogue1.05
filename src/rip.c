@@ -417,6 +417,19 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
 
     end_on_term();
 
+    /*
+     * Hold back the signals that would end the game, or cut short the
+     * waits for the lock, until the table is written: no wait for the
+     * player comes before then
+     */
+
+    sigemptyset(&set);
+    sigaddset(&set, SIGINT);
+    sigaddset(&set, SIGHUP);
+    sigaddset(&set, SIGTERM);
+    sigaddset(&set, SIGQUIT);
+    sigprocmask(SIG_BLOCK, &set, &oset);
+
     if (!rg_result(amount, flags, monst))
         mvaddstr(LINES - 2, 0, "Sorry, no record of this game could be written.");
 
@@ -427,6 +440,7 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
 
     if (fd_score == NULL)
     {
+        sigprocmask(SIG_SETMASK, &oset, NULL);
         go_on(flags, FALSE);
         printf("No score file opened\n");
         return;
@@ -533,18 +547,7 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
         }
     }
 
-    /*
-     * Leave the table alone if a limit on the size of a file cuts it
-     * short, and hold back the signals that would end the game while
-     * it is written
-     */
-
-    sigemptyset(&set);
-    sigaddset(&set, SIGINT);
-    sigaddset(&set, SIGHUP);
-    sigaddset(&set, SIGTERM);
-    sigaddset(&set, SIGQUIT);
-    sigprocmask(SIG_BLOCK, &set, &oset);
+    /* Leave the table alone if a limit on the size of a file cuts it short */
 
     if (sc2 != NULL &&
         !(getrlimit(RLIMIT_FSIZE, &lim) == 0 && lim.rlim_cur < sizeof(top_ten)))
