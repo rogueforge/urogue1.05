@@ -86,6 +86,7 @@ static char Opt_text[MAXSTR];
 #define GAMOUNT		long		/* what score() is given */
 #define GFAULT(m)	FALSE		/* no ending is a fault in the game */
 #define GDEAD		(pstats.s_hpt <= 0)	/* not to be given back */
+#define GSPACEDONE	term_seen	/* a SIGTERM ends the waits at the end */
 
 /*
  * What is put back after keys that are not kept: where the random

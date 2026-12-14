@@ -50,6 +50,55 @@ static const char *rip[] =
     0
 };
 
+int term_seen = FALSE;      /* a SIGTERM came as the game ended */
+
+/*
+    end_term()
+        A SIGTERM that comes while the game is ending ends what is left
+        of it, not the process: the player is no longer asked for
+        anything, and the score is written as if the player had gone on
+*/
+
+static void
+end_term(int sig)
+{
+    static int null = -1;
+
+    if (sig == 0)           /* set up, ready for the signal */
+        null = open("/dev/null", O_RDONLY);
+    else
+    {
+        term_seen = TRUE;
+
+        if (null >= 0)
+            dup2(null, 0);  /* every read from now on ends */
+    }
+}
+
+/*
+    end_on_term()
+        From here on, let a SIGTERM end the game's waits instead of the
+        game.  Everything that ends a game calls this before its first
+        wait for the player.
+*/
+
+static void
+end_on_term(void)
+{
+    struct sigaction sa;
+    static int done = FALSE;
+
+    if (done)
+        return;
+
+    done = TRUE;
+    end_term(0);
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = end_term;   /* without SA_RESTART: reads end */
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGTERM, &sa, NULL);
+}
+
 /*
     death()
         Do something really fun when he dies
@@ -151,6 +200,7 @@ death(int monst)
 
         if (die)
         {
+            end_on_term();
             wmove(cw, mpos, 0);
             waddstr(cw, morestr);
             wrefresh(cw);
@@ -161,6 +211,7 @@ death(int monst)
     }
 
     signal(SIGHUP, SIG_IGN);    /* the score is still to be kept */
+    end_on_term();              /* the hero is not coming back */
 
     time(&date);
     lt = localtime(&date);
@@ -273,6 +324,7 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
     char    *packend;
 
     signal(SIGHUP, SIG_IGN);    /* the score is still to be kept */
+    end_on_term();
 
     if (!rg_result(amount, flags, monst))
         mvaddstr(LINES - 2, 0, "Sorry, no record of this game could be written.");
@@ -524,6 +576,7 @@ total_winner(void)
     char    c;
     struct linked_list  *bag = NULL;
 
+    end_on_term();
     clear();
     standout();
     addstr("                                                               \n");

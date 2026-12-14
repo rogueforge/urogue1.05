@@ -1630,6 +1630,7 @@ extern int door_stop;      /* Current status of doorstop */
 extern int firstmove;      /* First move after setting door_stop */
 extern int waswizard;      /* Was a wizard sometime */
 extern int canwizard;      /* Will be permitted to do this */
+extern int term_seen;      /* SIGTERM came as the game ended */
 extern int askme;          /* Ask about unidentified things */
 extern int moving;         /* move using 'm' command */
 
