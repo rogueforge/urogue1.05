@@ -33,8 +33,9 @@ summon_monster(short type, int familiar, int print_message)
     if (type == 0)    /* Random monster modified by level */
     {
         int ndice = min(pstats.s_lvl, (nummonst - NUMSUMMON) / 8);
+        int which = roll(ndice, pstats.s_charisma);
 
-        monster = min(nummonst, roll(ndice, pstats.s_charisma));
+        monster = min(nummonst, which);
     }
     else
         monster = type;
