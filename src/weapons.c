@@ -21,6 +21,7 @@ missile(int ydelta, int xdelta, struct linked_list *item, struct thing *tp)
 {
     struct object   *obj;
     struct linked_list  *nitem;
+    int hit;
 
     if (item == NULL)   /* Get which thing we are hurling */
         return;
@@ -83,7 +84,11 @@ missile(int ydelta, int xdelta, struct linked_list *item, struct thing *tp)
      * it misses (combat) the monster, put it on the floor
      */
 
-    if (!hit_monster(obj->o_pos.y, obj->o_pos.x, obj, tp))
+    in_flight = item;   /* in case it kills the hero */
+    hit = hit_monster(obj->o_pos.y, obj->o_pos.x, obj, tp);
+    in_flight = NULL;
+
+    if (!hit)
     {
         if (obj->o_type == WEAPON && obj->o_which == GRENADE)
         {

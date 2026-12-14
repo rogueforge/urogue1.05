@@ -1567,6 +1567,7 @@ extern struct object *cur_ring[];   /* What rings are being worn */
 extern struct linked_list *fam_ptr;     /* A ptr to the familiar */
 extern int fam_upgrade;                 /* a stronger familiar is due */
 extern struct linked_list *lvl_obj;     /* List of objects on this level */
+extern struct linked_list *in_flight;   /* A missile on its way, if any */
 extern struct linked_list *mlist;       /* List of monsters on the level */
 extern struct linked_list *curr_mons;   /* The mons. currently moving */
 extern struct linked_list *next_mons;   /* The mons. after curr_mons */
