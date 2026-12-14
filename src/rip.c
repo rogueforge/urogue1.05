@@ -78,8 +78,9 @@ end_term(int sig)
 /*
     end_on_term()
         From here on, let a SIGTERM end the game's waits instead of the
-        game.  Everything that ends a game calls this before its first
-        wait for the player.
+        game, and let a hangup end them too: reads from a terminal that
+        has gone end.  Everything that ends a game calls this before its
+        first wait for the player.
 */
 
 static void
@@ -92,6 +93,7 @@ end_on_term(void)
         return;
 
     done = TRUE;
+    signal(SIGHUP, SIG_IGN);    /* the score is still to be kept */
     end_term(0);
     memset(&sa, 0, sizeof(sa));
     sa.sa_handler = end_term;   /* without SA_RESTART: reads end */
@@ -116,11 +118,12 @@ death(int monst)
     if (is_wearing(R_RESURRECT) || rnd(wizard ? 3 : 67) == 0)
     {
         int die = TRUE;
+        const char *why = NULL;
 
         if (resurrect-- == 0)
-            msg("You've run out of lives.");
+            why = "You've run out of lives.";
         else if (!save_resurrect(ring_value(R_RESURRECT)))
-            msg("Your attempt to return from the grave fails.");
+            why = "Your attempt to return from the grave fails.";
         else
         {
             struct linked_list  *item;
@@ -201,6 +204,17 @@ death(int monst)
         if (die)
         {
             end_on_term();
+
+            if (mpos != 0)  /* a message already up waits for a space */
+            {
+                wmove(cw, 0, mpos);
+                waddstr(cw, morestr);
+                wrefresh(cw);
+                rg_space();
+                mpos = 0;
+            }
+
+            msg("%s", why);
             wmove(cw, mpos, 0);
             waddstr(cw, morestr);
             wrefresh(cw);
@@ -210,7 +224,6 @@ death(int monst)
             return;
     }
 
-    signal(SIGHUP, SIG_IGN);    /* the score is still to be kept */
     end_on_term();              /* the hero is not coming back */
 
     time(&date);
@@ -323,7 +336,6 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
 
     char    *packend;
 
-    signal(SIGHUP, SIG_IGN);    /* the score is still to be kept */
     end_on_term();
 
     if (!rg_result(amount, flags, monst))
