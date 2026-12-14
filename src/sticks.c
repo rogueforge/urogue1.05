@@ -299,6 +299,7 @@ do_zap(struct thing *zapper, int which, unsigned long flags)
                     int charmed;
 
                     detach(mlist, item);
+                    free_list(tp->t_pack);  /* new_monster() starts a new one */
                     charmed = on(*tp, ISCHARMED);
                     oldch = tp->t_oldch;
                     delta.y = y;
@@ -708,6 +709,7 @@ do_zap(struct thing *zapper, int which, unsigned long flags)
                             {
                                 check_residue(lt);
                                 detach(mlist, ll);
+                                free_list(lt->t_pack);
                                 discard(ll);
                                 mvwaddch(mw, m2, m1, (char) ' ');
                             }
