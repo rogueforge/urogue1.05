@@ -79,7 +79,8 @@ end_term(int sig)
     end_on_term()
         From here on, let a SIGTERM end the game's waits instead of the
         game, and let a hangup end them too: reads from a terminal that
-        has gone end.  Everything that ends a game calls this before its
+        has gone end.  An interrupt or a quit typed at a wait does
+        nothing.  Everything that ends a game calls this before its
         first wait for the player.
 */
 
@@ -94,6 +95,8 @@ end_on_term(void)
 
     done = TRUE;
     signal(SIGHUP, SIG_IGN);    /* the score is still to be kept */
+    signal(SIGINT, SIG_IGN);
+    signal(SIGQUIT, SIG_IGN);
     end_term(0);
     memset(&sa, 0, sizeof(sa));
     sa.sa_handler = end_term;   /* without SA_RESTART: reads end */
