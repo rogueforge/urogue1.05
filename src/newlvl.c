@@ -557,7 +557,7 @@ do_throne(void)
 {
     coord   mp;
     int save_level;
-    int i;
+    int i, deeper;
     struct room *rp;
     struct thing    *tp;
     struct linked_list  *item;
@@ -577,7 +577,8 @@ do_throne(void)
     draw_room(rp);      /* draw the only room */
 
     save_level = level;
-    level = max(2 * level, level + roll(4, 6));
+    deeper = roll(4, 6);
+    level = max(2 * level, level + deeper);
 
     if (throne_monster == 0)    /* Who has he offended? */
         do
