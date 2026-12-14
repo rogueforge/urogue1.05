@@ -132,7 +132,7 @@ death(int monst)
             struct linked_list  *item;
             struct linked_list  *next_item;
             struct object   *obj;
-            int rm, flags, cnt;
+            int rm, flags, cnt, lost;
             coord   pos;
 
             die = FALSE;
@@ -188,7 +188,8 @@ death(int monst)
                 }
 
                 pstats.s_hpt = pstats.s_const;
-                pstats.s_const = max(pstats.s_const - roll(2, 2), 3);
+                lost = roll(2, 2);
+                pstats.s_const = max(pstats.s_const - lost, 3);
             }
 
             chg_str(roll(1, 4), TRUE, FALSE);
